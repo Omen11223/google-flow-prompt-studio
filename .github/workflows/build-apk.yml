@@ -44,7 +44,7 @@ jobs:
           s = p.read_text()
           permission = '<uses-permission android:name="android.permission.INTERNET" />'
           if 'android.permission.INTERNET' not in s:
-              s = s.replace('<application', permission + '\\n    <application', 1)
+              s = s.replace('<application', permission + '\n    <application', 1)
               p.write_text(s)
           print('INTERNET permission:', 'android.permission.INTERNET' in p.read_text())
           PY
