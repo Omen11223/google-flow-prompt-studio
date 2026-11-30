@@ -34,6 +34,8 @@ jobs:
           mkdir extracted
           unzip -q "$ZIP_FILE" -d extracted
           cp -a extracted/. .
+          mkdir -p app/src/main/assets
+          cp overrides/index.html app/src/main/assets/index.html
 
       - name: Inspect app source for Gemini integration
         run: |
