@@ -37,6 +37,13 @@ jobs:
           mkdir -p app/src/main/assets
           cp overrides/index.html app/src/main/assets/index.html
 
+      - name: Inspect Android WebView configuration
+        run: |
+          echo '=== MAIN ACTIVITY ==='
+          sed -n '1,260p' app/src/main/java/com/mmproduction/flowstudio/MainActivity.java
+          echo '=== MANIFEST ==='
+          cat app/src/main/AndroidManifest.xml
+
       - name: Inspect app source for Gemini integration
         run: |
           echo "=== FILES ==="
