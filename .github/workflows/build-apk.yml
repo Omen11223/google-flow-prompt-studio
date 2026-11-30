@@ -37,6 +37,8 @@ jobs:
           mkdir -p app/src/main/java/com/mmproduction/flowstudio
           cp overrides/index.html app/src/main/assets/index.html
           cp overrides/MainActivity.java app/src/main/java/com/mmproduction/flowstudio/MainActivity.java
+          echo '=== INSTALLED FILE PICKER FIX ==='
+          grep -n 'onShowFileChooser\|ACTION_GET_CONTENT\|FILE_CHOOSER_REQUEST' app/src/main/java/com/mmproduction/flowstudio/MainActivity.java
 
       - name: Inspect Android WebView configuration
         run: |
