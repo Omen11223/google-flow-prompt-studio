@@ -1,4 +1,3 @@
-
 name: Build Google Flow Prompt Studio
 
 on:
@@ -35,7 +34,9 @@ jobs:
           unzip -q "$ZIP_FILE" -d extracted
           cp -a extracted/. .
           mkdir -p app/src/main/assets
+          mkdir -p app/src/main/java/com/mmproduction/flowstudio
           cp overrides/index.html app/src/main/assets/index.html
+          cp overrides/MainActivity.java app/src/main/java/com/mmproduction/flowstudio/MainActivity.java
 
       - name: Inspect Android WebView configuration
         run: |
@@ -64,4 +65,3 @@ jobs:
         with:
           name: Google-Flow-Prompt-Studio
           path: app/build/outputs/apk/debug/app-debug.apk
-          
