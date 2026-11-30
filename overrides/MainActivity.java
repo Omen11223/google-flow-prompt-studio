@@ -117,7 +117,7 @@ public class MainActivity extends Activity {
                     result.put("transportError", e.getMessage() == null ? e.toString() : e.getMessage());
                     return result.toString();
                 } catch (Exception ignored) {
-                    return "{\\"transportError\\":\\"Kesalahan koneksi Android\\"}";
+                    return "{}";
                 }
             } finally {
                 if (connection != null) connection.disconnect();
