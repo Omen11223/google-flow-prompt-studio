@@ -10,6 +10,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private ValueCallback<Uri[]> filePathCallback;
@@ -25,8 +28,6 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(true);
-        // Allow HTTPS requests from the bundled file:// app page.
-        settings.setAllowUniversalAccessFromFileURLs(true);
 
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient() {
@@ -59,7 +60,35 @@ public class MainActivity extends Activity {
         });
 
         setContentView(webView);
-        webView.loadUrl("file:///android_asset/index.html");
+        loadBundledPageWithHttpsOrigin();
+    }
+
+    private void loadBundledPageWithHttpsOrigin() {
+        try (InputStream input = getAssets().open("index.html");
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                output.write(buffer, 0, count);
+            }
+            String html = output.toString("UTF-8");
+            // Give the bundled page a secure HTTPS origin so WebView can make
+            // normal cross-origin HTTPS requests to the Cloudflare Worker.
+            webView.loadDataWithBaseURL(
+                    "https://appassets.androidplatform.net/",
+                    html,
+                    "text/html",
+                    "UTF-8",
+                    null
+            );
+        } catch (Exception e) {
+            webView.loadData(
+                    "<html><body style='font-family:sans-serif;padding:24px'>Gagal membuka aplikasi: "
+                            + e.getMessage() + "</body></html>",
+                    "text/html",
+                    "UTF-8"
+            );
+        }
     }
 
     @Override
