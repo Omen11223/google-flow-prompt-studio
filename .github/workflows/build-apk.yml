@@ -35,6 +35,13 @@ jobs:
           unzip -q "$ZIP_FILE" -d extracted
           cp -a extracted/. .
 
+      - name: Inspect app source for Gemini integration
+        run: |
+          echo "=== FILES ==="
+          find app/src/main -maxdepth 6 -type f -print
+          echo "=== INDEX HTML (first 320 lines) ==="
+          sed -n '1,320p' app/src/main/assets/index.html
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
