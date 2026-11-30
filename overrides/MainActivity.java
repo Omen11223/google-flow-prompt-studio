@@ -6,12 +6,19 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URI;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 1001;
@@ -30,6 +37,7 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(true);
 
         webView.setWebViewClient(new WebViewClient());
+        webView.addJavascriptInterface(new WorkerBridge(), "AndroidBridge");
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(
@@ -61,6 +69,60 @@ public class MainActivity extends Activity {
 
         setContentView(webView);
         loadBundledPageWithHttpsOrigin();
+    }
+
+
+    // Native HTTPS bridge: avoids WebView CORS/preflight restrictions.
+    public class WorkerBridge {
+        @JavascriptInterface
+        public String request(String address, String method, String body) {
+            HttpURLConnection connection = null;
+            try {
+                URI uri = new URI(address);
+                if (!"https".equalsIgnoreCase(uri.getScheme())
+                        || !"google-flow-gemini-api.masbroow53.workers.dev".equalsIgnoreCase(uri.getHost())) {
+                    throw new Exception("Alamat Worker tidak diizinkan.");
+                }
+                if (!"GET".equals(method) && !"POST".equals(method)) {
+                    throw new Exception("Metode permintaan tidak diizinkan.");
+                }
+                connection = (HttpURLConnection) new URL(address).openConnection();
+                connection.setRequestMethod(method);
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(30000);
+                connection.setRequestProperty("Accept", "application/json");
+                if ("POST".equals(method)) {
+                    connection.setDoOutput(true);
+                    connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                    byte[] data = (body == null ? "{}" : body).getBytes("UTF-8");
+                    connection.getOutputStream().write(data);
+                    connection.getOutputStream().close();
+                }
+                int status = connection.getResponseCode();
+                InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+                StringBuilder response = new StringBuilder();
+                if (stream != null) {
+                    BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"));
+                    String line;
+                    while ((line = reader.readLine()) != null) response.append(line);
+                    reader.close();
+                }
+                JSONObject result = new JSONObject();
+                result.put("status", status);
+                result.put("body", response.toString());
+                return result.toString();
+            } catch (Exception e) {
+                try {
+                    JSONObject result = new JSONObject();
+                    result.put("transportError", e.getMessage() == null ? e.toString() : e.getMessage());
+                    return result.toString();
+                } catch (Exception ignored) {
+                    return "{\\"transportError\\":\\"Kesalahan koneksi Android\\"}";
+                }
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }
     }
 
     private void loadBundledPageWithHttpsOrigin() {
