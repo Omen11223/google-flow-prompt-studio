@@ -42,7 +42,7 @@ async function directGeminiRequest(body){
   const id=String(++androidRequestCounter);
   const timer=setTimeout(()=>{delete androidPendingRequests[id];reject(new Error('Waktu tunggu Gemini habis setelah 45 detik.'))},45000);
   androidPendingRequests[id]={resolve,reject,timer};
-  try{window.AndroidBridge.requestAsync(url,'POST',JSON.stringify(body),id,key)}
+  try{window.AndroidBridge.requestAsync(JSON.stringify({address:url,method:'POST',body:JSON.stringify(body),callbackId:id,apiKey:key}))}
   catch(e){clearTimeout(timer);delete androidPendingRequests[id];reject(new Error('Gagal memulai koneksi Gemini: '+e.message))}
  });
 }
