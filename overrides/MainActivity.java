@@ -13,6 +13,7 @@ import android.webkit.WebViewClient;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -124,8 +125,10 @@ public class MainActivity extends Activity {
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
                 byte[] data = (body == null ? "{}" : body).getBytes("UTF-8");
-                connection.getOutputStream().write(data);
-                connection.getOutputStream().close();
+                try (OutputStream requestStream = connection.getOutputStream()) {
+                    requestStream.write(data);
+                    requestStream.flush();
+                }
             }
             stage = "menunggu balasan server Google";
             int status = connection.getResponseCode();
