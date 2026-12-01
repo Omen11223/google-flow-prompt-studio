@@ -40,7 +40,7 @@ async function directGeminiRequest(body){
  const url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
  return new Promise((resolve,reject)=>{
   const id=String(++androidRequestCounter);
-  const timer=setTimeout(()=>{delete androidPendingRequests[id];reject(new Error('Gemini belum membalas dalam 30 detik. Periksa jaringan atau coba lagi.'))},30000);
+  const timer=setTimeout(()=>{delete androidPendingRequests[id];reject(new Error('Permintaan melewati batas 30 detik. Periksa pesan tahap koneksi Android.'))},30000);
   androidPendingRequests[id]={resolve,reject,timer};
   try{window.AndroidBridge.requestAsync(JSON.stringify({address:url,method:'POST',body:JSON.stringify(body),callbackId:id,apiKey:key}))}
   catch(e){clearTimeout(timer);delete androidPendingRequests[id];reject(new Error('Gagal memulai koneksi Gemini: '+e.message))}
