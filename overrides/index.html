@@ -37,7 +37,7 @@ async function directGeminiRequest(body){
  const key=localStorage.getItem('geminiApiKey')||val('geminiKey');
  if(!key)throw new Error('API Key belum diisi. Buka Pengaturan dan simpan API Key Gemini.');
  if(!window.AndroidBridge||typeof window.AndroidBridge.requestAsync!=='function')throw new Error('Jembatan Android tidak tersedia. Tutup lalu buka kembali aplikasi.');
- const url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+encodeURIComponent(key);
+ const url='https://generativelanguage.googleapis.com/v1beta/interactions?key='+encodeURIComponent(key);
  return new Promise((resolve,reject)=>{
   const id=String(++androidRequestCounter);
   const timer=setTimeout(()=>{delete androidPendingRequests[id];reject(new Error('Waktu tunggu Gemini habis setelah 45 detik.'))},45000);
@@ -47,13 +47,13 @@ async function directGeminiRequest(body){
  });
 }
 async function callGemini(prompt,image){
- const parts=[{text:prompt}];
- if(image)parts.push({inline_data:{mime_type:image.mimeType||'image/jpeg',data:image.data}});
- const r=await directGeminiRequest({contents:[{role:'user',parts}]});
+ const input=[{type:'text',text:prompt}];
+ if(image)input.push({type:'image',data:image.data,mime_type:image.mimeType||'image/jpeg'});
+ const r=await directGeminiRequest({model:'gemini-3.8-flash',input});
  const j=await r.json();
  if(!r.ok)throw new Error(j.error&&j.error.message?j.error.message:'Gemini HTTP '+r.status);
- const textOut=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts?j.candidates[0].content.parts.map(p=>p.text||'').join(''):'';
- if(!textOut)throw new Error('Gemini tidak mengembalikan teks. Periksa batas penggunaan atau respons model.');
+ const textOut=(j.steps||[]).filter(step=>step.type==='model_output').flatMap(step=>step.content||[]).filter(part=>part.type==='text').map(part=>part.text||'').join('');
+ if(!textOut)throw new Error('Gemini tidak mengembalikan teks. Periksa kuota atau respons model.');
  return textOut;
 }
 async function testWorker(){let s=$('workerStatus');s.textContent='Menguji Gemini...';try{const answer=await callGemini('Balas hanya: Koneksi Gemini berhasil.');s.textContent='Berhasil: '+answer}catch(e){s.textContent='Gagal: '+e.message}}
