@@ -61,9 +61,9 @@ public class MainActivity extends Activity {
     // Jalankan jaringan di thread latar belakang agar layar aplikasi tidak membeku.
     public class WorkerBridge {
         @JavascriptInterface
-        public void requestAsync(String address, String method, String body, String callbackId) {
+        public void requestAsync(String address, String method, String body, String callbackId, String apiKey) {
             new Thread(() -> {
-                String result = performRequest(address, method, body);
+                String result = performRequest(address, method, body, apiKey);
                 WebView target = webView;
                 if (target != null) {
                     target.post(() -> {
@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private String performRequest(String address, String method, String body) {
+    private String performRequest(String address, String method, String body, String apiKey) {
         HttpURLConnection connection = null;
         try {
             URI uri = new URI(address);
@@ -94,6 +94,10 @@ public class MainActivity extends Activity {
             connection.setConnectTimeout(15000);
             connection.setReadTimeout(30000);
             connection.setRequestProperty("Accept", "application/json");
+            if ("generativelanguage.googleapis.com".equalsIgnoreCase(uri.getHost())) {
+                if (apiKey == null || apiKey.trim().isEmpty()) throw new Exception("API Key Gemini belum diisi.");
+                connection.setRequestProperty("x-goog-api-key", apiKey.trim());
+            }
             if ("POST".equals(method)) {
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
