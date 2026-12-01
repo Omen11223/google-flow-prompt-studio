@@ -53,12 +53,19 @@ async function callGemini(prompt,image){
   contents:[{role:'user',parts}],
   generationConfig:{temperature:0.35,maxOutputTokens:4096}
  };
- const r=await directGeminiRequest(requestBody);
- let j;
- try{j=await r.json()}catch(e){throw new Error('Balasan Google bukan JSON yang valid (HTTP '+r.status+').')}
- if(!r.ok){
+ let r,j;
+ const retryable=new Set([500,502,503,504]);
+ for(let attempt=0;attempt<3;attempt++){
+  r=await directGeminiRequest(requestBody);
+  try{j=await r.json()}catch(e){throw new Error('Balasan Google bukan JSON yang valid (HTTP '+r.status+').')}
+  if(r.ok)break;
   const detail=j.error&&j.error.message?j.error.message:'HTTP '+r.status;
-  throw new Error('Gemini menolak permintaan: '+detail);
+  if(!retryable.has(r.status)||attempt===2){
+   if(r.status===503)throw new Error('Server Gemini sedang padat (HTTP 503). Aplikasi sudah mencoba otomatis 3 kali. Ini gangguan kapasitas di sisi Google, bukan kesalahan API Key atau foto. Coba lagi beberapa menit kemudian.');
+   if(r.status===429)throw new Error('Batas penggunaan Gemini tercapai (HTTP 429). Periksa kuota dan limit API di Google AI Studio.');
+   throw new Error('Gemini menolak permintaan (HTTP '+r.status+'): '+detail);
+  }
+  await new Promise(resolve=>setTimeout(resolve,[1500,4000][attempt]));
  }
  const candidate=j.candidates&&j.candidates[0];
  const textOut=candidate&&candidate.content&&candidate.content.parts
