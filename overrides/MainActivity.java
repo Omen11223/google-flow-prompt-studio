@@ -113,8 +113,8 @@ public class MainActivity extends Activity {
             stage = "membuka koneksi ke Google";
             connection = (HttpURLConnection) new URL(address).openConnection();
             connection.setRequestMethod(method);
-            connection.setConnectTimeout(15000);
-            connection.setReadTimeout(60000);
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(18000);
             connection.setRequestProperty("Accept", "application/json");
             if ("generativelanguage.googleapis.com".equalsIgnoreCase(uri.getHost())) {
                 if (apiKey == null || apiKey.trim().isEmpty()) throw new Exception("API Key Gemini belum diisi.");
