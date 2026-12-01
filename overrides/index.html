@@ -37,23 +37,36 @@ async function directGeminiRequest(body){
  const key=localStorage.getItem('geminiApiKey')||val('geminiKey');
  if(!key)throw new Error('API Key belum diisi. Buka Pengaturan dan simpan API Key Gemini.');
  if(!window.AndroidBridge||typeof window.AndroidBridge.requestAsync!=='function')throw new Error('Jembatan Android tidak tersedia. Tutup lalu buka kembali aplikasi.');
- const url='https://generativelanguage.googleapis.com/v1beta/interactions';
+ const url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
  return new Promise((resolve,reject)=>{
   const id=String(++androidRequestCounter);
-  const timer=setTimeout(()=>{delete androidPendingRequests[id];reject(new Error('Waktu tunggu Gemini habis setelah 45 detik.'))},95000);
+  const timer=setTimeout(()=>{delete androidPendingRequests[id];reject(new Error('Gemini belum membalas dalam 65 detik. Periksa jaringan atau coba lagi.'))},65000);
   androidPendingRequests[id]={resolve,reject,timer};
   try{window.AndroidBridge.requestAsync(JSON.stringify({address:url,method:'POST',body:JSON.stringify(body),callbackId:id,apiKey:key}))}
   catch(e){clearTimeout(timer);delete androidPendingRequests[id];reject(new Error('Gagal memulai koneksi Gemini: '+e.message))}
  });
 }
 async function callGemini(prompt,image){
- const input=[{type:'text',text:prompt}];
- if(image)input.push({type:'image',data:image.data,mime_type:image.mimeType||'image/jpeg'});
- const r=await directGeminiRequest({model:'gemini-3.8-flash',input});
- const j=await r.json();
- if(!r.ok)throw new Error(j.error&&j.error.message?j.error.message:'Gemini HTTP '+r.status);
- const textOut=(j.steps||[]).filter(step=>step.type==='model_output').flatMap(step=>step.content||[]).filter(part=>part.type==='text').map(part=>part.text||'').join('');
- if(!textOut)throw new Error('Gemini tidak mengembalikan teks. Periksa kuota atau respons model.');
+ const parts=[{text:prompt}];
+ if(image)parts.push({inline_data:{mime_type:image.mimeType||'image/jpeg',data:image.data}});
+ const requestBody={
+  contents:[{role:'user',parts}],
+  generationConfig:{temperature:0.35,maxOutputTokens:4096}
+ };
+ const r=await directGeminiRequest(requestBody);
+ let j;
+ try{j=await r.json()}catch(e){throw new Error('Balasan Google bukan JSON yang valid (HTTP '+r.status+').')}
+ if(!r.ok){
+  const detail=j.error&&j.error.message?j.error.message:'HTTP '+r.status;
+  throw new Error('Gemini menolak permintaan: '+detail);
+ }
+ const candidate=j.candidates&&j.candidates[0];
+ const textOut=candidate&&candidate.content&&candidate.content.parts
+  ?candidate.content.parts.filter(part=>typeof part.text==='string').map(part=>part.text).join('\n').trim():'';
+ if(!textOut){
+  const reason=candidate&&candidate.finishReason?candidate.finishReason:(j.promptFeedback&&j.promptFeedback.blockReason?j.promptFeedback.blockReason:'respons kosong');
+  throw new Error('Gemini tidak menghasilkan teks: '+reason+'. Periksa batas penggunaan atau isi foto.');
+ }
  return textOut;
 }
 async function testWorker(){let s=$('workerStatus');s.textContent='Menguji Gemini...';try{const answer=await callGemini('Balas hanya: Koneksi Gemini berhasil.');s.textContent='Berhasil: '+answer}catch(e){s.textContent='Gagal: '+e.message}}
