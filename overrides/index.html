@@ -29,6 +29,7 @@ window.onAndroidWorkerResponse=function(id,raw){
  const pending=androidPendingRequests[id];
  if(!pending)return;
  delete androidPendingRequests[id];
+ clearTimeout(pending.timer);
  try{
   const result=JSON.parse(raw);
   if(result.transportError){pending.reject(new Error('Koneksi Android: '+result.transportError));return}
@@ -40,9 +41,10 @@ async function workerRequest(method,body){
  if(!window.AndroidBridge||typeof window.AndroidBridge.requestAsync!=='function')throw new Error('Jembatan Android tidak tersedia. Tutup aplikasi sepenuhnya lalu buka kembali.');
  return new Promise((resolve,reject)=>{
   const id=String(++androidRequestCounter);
-  androidPendingRequests[id]={resolve,reject};
+  const timer=setTimeout(()=>{delete androidPendingRequests[id];reject(new Error('Waktu tunggu koneksi habis setelah 45 detik. Periksa jaringan atau layanan Gemini.'))},45000);
+  androidPendingRequests[id]={resolve,reject,timer};
   try{window.AndroidBridge.requestAsync(u,method,body?JSON.stringify(body):'',id)}
-  catch(e){delete androidPendingRequests[id];reject(new Error('Gagal memulai sambungan Android: '+e.message))}
+  catch(e){clearTimeout(timer);delete androidPendingRequests[id];reject(new Error('Gagal memulai sambungan Android: '+e.message))}
  });
 }async function callGemini(prompt,image){let body={prompt};if(image)body.image=image;let r=await workerRequest('POST',body);let j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||('Worker HTTP '+r.status));if(!j.text)throw new Error('Gemini tidak mengembalikan teks.');return j.text}
 async function testWorker(){let s=$('workerStatus');s.textContent='Menguji sambungan...';try{let r=await workerRequest('GET');let j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||('Worker HTTP '+r.status));s.textContent='Berhasil terhubung: '+j.message}catch(e){s.textContent='Gagal: '+e.message}}
