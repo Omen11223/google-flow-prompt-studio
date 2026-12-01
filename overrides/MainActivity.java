@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
 
     private String performRequest(String address, String method, String body, String apiKey) {
         HttpURLConnection connection = null;
+        String stage = "menyiapkan alamat layanan";
         try {
             URI uri = new URI(address);
             if (!"https".equalsIgnoreCase(uri.getScheme())
@@ -108,6 +109,7 @@ public class MainActivity extends Activity {
                 throw new Exception("Alamat layanan Gemini tidak diizinkan.");
             }
             if (!"GET".equals(method) && !"POST".equals(method)) throw new Exception("Metode permintaan tidak diizinkan.");
+            stage = "membuka koneksi ke Google";
             connection = (HttpURLConnection) new URL(address).openConnection();
             connection.setRequestMethod(method);
             connection.setConnectTimeout(20000);
@@ -121,13 +123,16 @@ public class MainActivity extends Activity {
                 connection.setRequestProperty("x-goog-api-key", apiKey.trim());
             }
             if ("POST".equals(method)) {
+                stage = "mengirim data permintaan";
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
                 byte[] data = (body == null ? "{}" : body).getBytes("UTF-8");
                 connection.getOutputStream().write(data);
                 connection.getOutputStream().close();
             }
+            stage = "menunggu balasan server Google";
             int status = connection.getResponseCode();
+            stage = "membaca balasan server Google (HTTP " + status + ")";
             InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
             StringBuilder response = new StringBuilder();
             if (stream != null) {
@@ -143,7 +148,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             try {
                 JSONObject result = new JSONObject();
-                result.put("transportError", e.getMessage() == null ? e.toString() : e.getMessage());
+                result.put("transportError", "Gagal saat " + stage + ": " + (e.getMessage() == null ? e.toString() : e.getMessage()));
                 return result.toString();
             } catch (Exception ignored) {
                 return "{\"transportError\":\"Kesalahan jaringan Android\"}";
