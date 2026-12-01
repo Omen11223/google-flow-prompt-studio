@@ -61,9 +61,26 @@ public class MainActivity extends Activity {
     // Jalankan jaringan di thread latar belakang agar layar aplikasi tidak membeku.
     public class WorkerBridge {
         @JavascriptInterface
-        public void requestAsync(String address, String method, String body, String callbackId, String apiKey) {
+        public void requestAsync(String requestJson) {
             new Thread(() -> {
-                String result = performRequest(address, method, body, apiKey);
+                String result;
+                String address = "";
+                String method = "POST";
+                String body = "{}";
+                String callbackId = "";
+                String apiKey = "";
+                try {
+                    JSONObject request = new JSONObject(requestJson);
+                    address = request.optString("address", "");
+                    method = request.optString("method", "POST");
+                    body = request.optString("body", "{}");
+                    callbackId = request.optString("callbackId", "");
+                    apiKey = request.optString("apiKey", "");
+                    result = performRequest(address, method, body, apiKey);
+                } catch (Exception e) {
+                    try { JSONObject error = new JSONObject(); error.put("transportError", e.getMessage()); result = error.toString(); }
+                    catch (Exception ignored) { result = "{\\"transportError\\":\\"Permintaan Android tidak valid\\"}"; }
+                }
                 WebView target = webView;
                 if (target != null) {
                     target.post(() -> {
