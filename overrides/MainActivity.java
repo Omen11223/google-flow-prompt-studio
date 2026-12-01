@@ -110,9 +110,12 @@ public class MainActivity extends Activity {
             if (!"GET".equals(method) && !"POST".equals(method)) throw new Exception("Metode permintaan tidak diizinkan.");
             connection = (HttpURLConnection) new URL(address).openConnection();
             connection.setRequestMethod(method);
-            connection.setConnectTimeout(15000);
-            connection.setReadTimeout(30000);
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(70000);
             connection.setRequestProperty("Accept", "application/json");
+            if ("generativelanguage.googleapis.com".equalsIgnoreCase(uri.getHost())) {
+                connection.setRequestProperty("Api-Revision", "2026-05-20");
+            }
             if ("generativelanguage.googleapis.com".equalsIgnoreCase(uri.getHost())) {
                 if (apiKey == null || apiKey.trim().isEmpty()) throw new Exception("API Key Gemini belum diisi.");
                 connection.setRequestProperty("x-goog-api-key", apiKey.trim());
