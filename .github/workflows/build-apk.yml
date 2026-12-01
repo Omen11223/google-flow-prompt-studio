@@ -65,6 +65,19 @@ jobs:
           echo "=== INDEX HTML (first 320 lines) ==="
           sed -n '1,320p' app/src/main/assets/index.html
 
+      - name: Validate embedded JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path('app/src/main/assets/index.html').read_text()
+          scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+          if not scripts:
+              raise SystemExit('No inline JavaScript found')
+          Path('/tmp/app.js').write_text('\n'.join(scripts))
+          PY
+          node --check /tmp/app.js
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
