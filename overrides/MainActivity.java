@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
                     result = performRequest(address, method, body, apiKey);
                 } catch (Exception e) {
                     try { JSONObject error = new JSONObject(); error.put("transportError", e.getMessage()); result = error.toString(); }
-                    catch (Exception ignored) { result = "{\\"transportError\\":\\"Permintaan Android tidak valid\\"}"; }
+                    catch (Exception ignored) { result = "{\"transportError\":\"Permintaan Android tidak valid\"}"; }
                 }
                 WebView target = webView;
                 if (target != null) {
