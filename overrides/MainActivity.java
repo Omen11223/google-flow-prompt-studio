@@ -84,8 +84,9 @@ public class MainActivity extends Activity {
         try {
             URI uri = new URI(address);
             if (!"https".equalsIgnoreCase(uri.getScheme())
-                    || !"google-flow-gemini-api.masbroow53.workers.dev".equalsIgnoreCase(uri.getHost())) {
-                throw new Exception("Alamat Worker tidak diizinkan.");
+                    || !("generativelanguage.googleapis.com".equalsIgnoreCase(uri.getHost())
+                    || "google-flow-gemini-api.masbroow53.workers.dev".equalsIgnoreCase(uri.getHost()))) {
+                throw new Exception("Alamat layanan Gemini tidak diizinkan.");
             }
             if (!"GET".equals(method) && !"POST".equals(method)) throw new Exception("Metode permintaan tidak diizinkan.");
             connection = (HttpURLConnection) new URL(address).openConnection();
