@@ -136,7 +136,7 @@ public class MainActivity extends Activity {
             webView.loadDataWithBaseURL("https://appassets.androidplatform.net/", html, "text/html", "UTF-8", null);
         } catch (Exception e) {
             webView.loadData("<html><body style='font-family:sans-serif;padding:24px'>Gagal membuka aplikasi: "
-                    + e.getMessage() + "</body></html>", "text/html", "UTF-8", null);
+                    + e.getMessage() + "</body></html>", "text/html", "UTF-8");
         }
     }
 
