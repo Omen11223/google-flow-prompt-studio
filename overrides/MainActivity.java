@@ -81,13 +81,15 @@ public class MainActivity extends Activity {
                     try { JSONObject error = new JSONObject(); error.put("transportError", e.getMessage()); result = error.toString(); }
                     catch (Exception ignored) { result = "{\"transportError\":\"Permintaan Android tidak valid\"}"; }
                 }
+                final String callbackIdFinal = callbackId;
+                final String resultFinal = result;
                 WebView target = webView;
                 if (target != null) {
                     target.post(() -> {
                         if (webView != null) {
                             String script = "window.onAndroidWorkerResponse("
-                                    + JSONObject.quote(callbackId) + ","
-                                    + JSONObject.quote(result) + ");";
+                                    + JSONObject.quote(callbackIdFinal) + ","
+                                    + JSONObject.quote(resultFinal) + ");";
                             webView.evaluateJavascript(script, null);
                         }
                     });
