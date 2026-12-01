@@ -37,10 +37,10 @@ async function directGeminiRequest(body){
  const key=localStorage.getItem('geminiApiKey')||val('geminiKey');
  if(!key)throw new Error('API Key belum diisi. Buka Pengaturan dan simpan API Key Gemini.');
  if(!window.AndroidBridge||typeof window.AndroidBridge.requestAsync!=='function')throw new Error('Jembatan Android tidak tersedia. Tutup lalu buka kembali aplikasi.');
- const url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
+ const url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
  return new Promise((resolve,reject)=>{
   const id=String(++androidRequestCounter);
-  const timer=setTimeout(()=>{delete androidPendingRequests[id];reject(new Error('Gemini belum membalas dalam 65 detik. Periksa jaringan atau coba lagi.'))},65000);
+  const timer=setTimeout(()=>{delete androidPendingRequests[id];reject(new Error('Gemini belum membalas dalam 30 detik. Periksa jaringan atau coba lagi.'))},30000);
   androidPendingRequests[id]={resolve,reject,timer};
   try{window.AndroidBridge.requestAsync(JSON.stringify({address:url,method:'POST',body:JSON.stringify(body),callbackId:id,apiKey:key}))}
   catch(e){clearTimeout(timer);delete androidPendingRequests[id];reject(new Error('Gagal memulai koneksi Gemini: '+e.message))}
@@ -51,21 +51,21 @@ async function callGemini(prompt,image){
  if(image)parts.push({inline_data:{mime_type:image.mimeType||'image/jpeg',data:image.data}});
  const requestBody={
   contents:[{role:'user',parts}],
-  generationConfig:{temperature:0.35,maxOutputTokens:4096}
+  generationConfig:{temperature:0.2,maxOutputTokens:1200}
  };
  let r,j;
  const retryable=new Set([500,502,503,504]);
- for(let attempt=0;attempt<3;attempt++){
+ for(let attempt=0;attempt<2;attempt++){
   r=await directGeminiRequest(requestBody);
   try{j=await r.json()}catch(e){throw new Error('Balasan Google bukan JSON yang valid (HTTP '+r.status+').')}
   if(r.ok)break;
   const detail=j.error&&j.error.message?j.error.message:'HTTP '+r.status;
-  if(!retryable.has(r.status)||attempt===2){
-   if(r.status===503)throw new Error('Server Gemini sedang padat (HTTP 503). Aplikasi sudah mencoba otomatis 3 kali. Ini gangguan kapasitas di sisi Google, bukan kesalahan API Key atau foto. Coba lagi beberapa menit kemudian.');
+  if(!retryable.has(r.status)||attempt===1){
+   if(r.status===503)throw new Error('Server Gemini sedang padat (HTTP 503). Aplikasi sudah mencoba otomatis 2 kali. Ini gangguan kapasitas di sisi Google, bukan kesalahan API Key atau foto. Coba lagi beberapa menit kemudian.');
    if(r.status===429)throw new Error('Batas penggunaan Gemini tercapai (HTTP 429). Periksa kuota dan limit API di Google AI Studio.');
    throw new Error('Gemini menolak permintaan (HTTP '+r.status+'): '+detail);
   }
-  await new Promise(resolve=>setTimeout(resolve,[1500,4000][attempt]));
+  await new Promise(resolve=>setTimeout(resolve,900));
  }
  const candidate=j.candidates&&j.candidates[0];
  const textOut=candidate&&candidate.content&&candidate.content.parts
@@ -77,7 +77,7 @@ async function callGemini(prompt,image){
  return textOut;
 }
 async function testWorker(){let s=$('workerStatus');s.textContent='Menguji Gemini...';try{const answer=await callGemini('Balas hanya: Koneksi Gemini berhasil.');s.textContent='Berhasil: '+answer}catch(e){s.textContent='Gagal: '+e.message}}
-$('photo').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')){alert('Pilih file gambar.');return}if(f.size>7*1024*1024){alert('Ukuran foto maksimal 7 MB.');e.target.value='';return}let reader=new FileReader();reader.onload=()=>{let raw=reader.result;photoData={mimeType:f.type,data:raw.split(',')[1]};$('preview').src=raw;$('preview').classList.remove('hidden')};reader.readAsDataURL(f)});
+$('photo').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')){alert('Pilih file gambar.');return}if(f.size>7*1024*1024){alert('Ukuran foto maksimal 7 MB.');e.target.value='';return}let reader=new FileReader();reader.onload=()=>{let raw=reader.result;let img=new Image();img.onload=()=>{let max=1280,scale=Math.min(1,max/Math.max(img.width,img.height));let canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));let ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);let compressed=canvas.toDataURL('image/jpeg',0.78);photoData={mimeType:'image/jpeg',data:compressed.split(',')[1]};$('preview').src=raw;$('preview').classList.remove('hidden');$('aiStatus').textContent='Foto siap dianalisis ('+canvas.width+' × '+canvas.height+' px, sudah diperkecil agar lebih cepat).'};img.onerror=()=>{$('aiStatus').textContent='Gagal membaca foto. Pilih gambar JPG atau PNG lain.'};img.src=raw};reader.readAsDataURL(f)});
 async function analyzePhoto(){let b=$('analyzeBtn');if(!photoData){$('aiStatus').textContent='Belum ada foto yang terbaca. Pilih foto produk sekali lagi.';return}b.disabled=true;b.textContent='Sedang menganalisis...';$('aiStatus').textContent='Foto terbaca. Menghubungi Gemini...';$('analysisResult').textContent='Menunggu jawaban Gemini...';try{lastAnalysis=await callGemini('Analisis foto produk ini secara teliti untuk kebutuhan iklan video Google Flow. Jelaskan hanya hal yang terlihat: jenis produk, warna, bentuk, potongan, motif, logo/tulisan, detail jahitan, tekstur/bahan yang tampak, aksesori, serta hal yang harus dipertahankan persis. Jangan menebak spesifikasi yang tidak terlihat. '+val('aiInstruction'),photoData);$('analysisResult').textContent=lastAnalysis;$('aiStatus').textContent='Analisis selesai.'}catch(e){$('aiStatus').textContent='Gagal menghubungi Gemini: '+(e&&e.message?e.message:String(e));$('analysisResult').textContent='Periksa API Key, kuota Gemini, dan koneksi internet.'}finally{b.disabled=false;b.textContent='Analisis foto produk dengan Gemini'}}
 function useAnalysis(){if(!lastAnalysis){alert('Belum ada hasil analisis.');return}$('details').value=lastAnalysis;if(!$('product').value)$('product').value='Produk sesuai foto referensi';alert('Hasil analisis dimasukkan ke detail produk.')}
 function buildPrompt(){let p=val('product')||'[NAMA PRODUK]',d=val('details')||'[DETAIL PRODUK]',c=val('character')||'talent sesuai konsep produk';return 'GOOGLE FLOW VIDEO PROMPT\n\nCreate a photorealistic '+val('duration')+' product video, '+val('ratio')+', for '+p+'. Style: '+val('style')+'.\n\nPRODUCT ACCURACY: Treat the provided product reference as the absolute source of truth. Preserve exact shape, color, proportions, logo, text, pattern, stitching and visible material details. Do not redesign, invent or distort. Product information: '+d+'.\n\nCHARACTER: '+c+'. Keep face, hairstyle/hijab, outfit and body proportions consistent throughout. Natural anatomy, realistic hands and expressions.\n\nACTION: '+val('movement')+'. Use purposeful professional body language, natural weight shifts and clear product presentation.\n\nCAMERA: '+val('camera')+'. Smooth motivated transitions and clear focus.\n\nBACKGROUND: '+(val('background')||'same environment throughout every shot')+'. Maintain same layout, lighting and objects.\n\nHOOK: '+val('hook')+'. VOICE OVER: '+(val('vo')||'Natural Indonesian voice-over based only on provided product facts')+'. CLOSING: '+val('end')+'.\n\nNEGATIVE: No watermark, no invented logo or text, no product redesign, no identity or outfit changes, no background jump, no flicker, no warped hands, no extra fingers, no unnatural motion.\n\nOUTPUT: polished commercial-quality video, realistic textures, natural lighting, coherent motion and consistent character and product.'}
