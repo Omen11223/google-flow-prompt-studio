@@ -141,65 +141,36 @@ function parseHookItems(raw){
  if(arr)return arr.map(x=>String(typeof x==='string'?x:(x.hook||x.text||x.value||'')).replace(/^\\s*\\d+[.)、:-]\\s*/,'').trim()).filter(x=>x.length>5);
  return t.split(/\\r?\\n/).map(x=>x.trim().replace(/^[-•*\\d.)、:-]+\\s*/,'').replace(/^["'“”]|["'“”]$/g,'').trim()).filter(x=>x.length>5);
 }
+function hookFallbacks(product,count){
+ const templates=[
+  'Kenapa produk ini layak kamu lirik?','Sedang cari '+product+'? Coba lihat yang satu ini.','Jangan lewat dulu sebelum melihat detailnya.','Ini bisa jadi pilihan yang patut kamu pertimbangkan.','Kalau kamu sedang butuh '+product+', simak sebentar.','Ada hal menarik yang perlu kamu lihat dari produk ini.','Masih bingung memilih '+product+'? Mulai dari sini.','Yuk, kenali dulu produk yang satu ini.','Produk seperti ini layak masuk daftar pertimbanganmu.','Coba lihat lebih dekat sebelum menentukan pilihan.','Pernah mempertimbangkan produk seperti ini?','Satu produk, banyak hal yang bisa kamu cek.','Sebelum scroll, lihat dulu detail produk ini.','Cari referensi '+product+'? Mungkin ini cocok.','Biar tidak asal pilih, lihat detailnya dulu.','Ini dia produk yang menarik untuk kamu kenali.','Apa yang membuat produk ini menarik? Lihat dulu.','Jangan hanya lihat sekilas, perhatikan detailnya.','Kalau suka produk praktis, cek yang satu ini.','Yuk, bandingkan dulu sebelum memutuskan.','Simpan referensi ini kalau sedang mencari '+product+'.','Penasaran seperti apa produknya? Kita lihat bersama.','Tidak perlu terburu-buru, cek detailnya dulu.','Pilihan menarik untuk kamu yang sedang mencari '+product+'.','Lihat dulu, siapa tahu sesuai kebutuhanmu.','Ada alasan untuk memasukkan produk ini ke wishlist.','Mau cari produk yang sesuai kebutuhan? Mulai dari sini.','Sebelum checkout, pastikan kamu sudah lihat detail ini.','Cek tampilannya dari dekat, jangan cuma dari foto utama.','Yuk, lihat apakah produk ini cocok dengan kebutuhanmu.','Satu menit untuk mengenal produk ini bisa membantu pilihanmu.','Kalau ini masuk kriteriamu, jangan lupa cek detailnya.','Cari tahu dulu sebelum memutuskan beli.','Boleh jadi ini yang selama ini kamu cari.','Lihat sampai akhir, ada detail yang patut diperhatikan.'
+ ];
+ const out=[],seen=new Set();
+ for(const t of templates){const k=t.toLocaleLowerCase('id-ID').replace(/[^a-z0-9]/g,'');if(!seen.has(k)){seen.add(k);out.push(t)}if(out.length>=count)break}
+ return out;
+}
+function renderHookCards(hooks,sourceNote){
+ const box=$('hookResult');box.innerHTML='';
+ const heading=document.createElement('div');heading.textContent='✨ HASIL HOOK • '+selectedHook+' • '+hooks.length+' VARIASI';heading.style.cssText='font-weight:800;margin-bottom:10px;color:#c8dcff';box.appendChild(heading);
+ hooks.forEach((line,index)=>{const button=document.createElement('button');button.type='button';button.className='chip hook-choice';button.style.cssText='display:block;width:100%;text-align:left;white-space:normal;margin:7px 0;padding:12px';button.textContent=(index+1)+'. '+line;button.addEventListener('click',()=>{$('hookText').value=line;$('hook').value=selectedHook;document.querySelectorAll('.hook-choice').forEach(el=>el.classList.remove('selected'));button.classList.add('selected');document.querySelector('[data-tab="builder"]').click();$('hookText').scrollIntoView({behavior:'smooth',block:'center'});$('hookText').focus()});box.appendChild(button)});
+ if(sourceNote){const note=document.createElement('p');note.className='muted';note.textContent=sourceNote;box.appendChild(note)}
+}
 async function makeHooks(){
  const product=val('hookProduct')||'[informasi produk]',count=Math.max(1,Math.min(30,Number(val('hookCount'))||10));
- const box=$('hookResult'),btn=document.querySelector('#hooks button.primary'),hooks=[],seen=new Set();
- if(btn){btn.disabled=true;btn.textContent='Gemini sedang membuat...'}
- box.textContent='Membuat '+count+' hook unik...';
+ const btn=document.querySelector('#hooks button.primary');
+ if(btn){btn.disabled=true;btn.textContent='Menyusun variasi...'}
+ // Tampilkan hasil lokal seketika agar tombol tidak terasa macet saat Gemini sedang sibuk.
+ const fallback=hookFallbacks(product,count);
+ renderHookCards(fallback,'Hook awal langsung tersedia. Gemini sedang menyempurnakan variasi di latar belakang.');
  try{
-  const batchSize=10;
-  for(let offset=0;offset<count;offset+=batchSize){
-   const wanted=Math.min(batchSize,count-offset);
-   let batch=[],attempt=0;
-   while(batch.length<wanted&&attempt<3){
-    attempt++;
-    const missing=wanted-batch.length;
-    const prompt='Buat TEPAT '+missing+' hook TikTok affiliate berbahasa Indonesia. Kategori: '+selectedHook+'. Produk dan fakta yang boleh dipakai: '+product+'. Setiap hook harus berbeda satu sama lain dan berbeda dari daftar yang sudah ada: '+JSON.stringify(hooks.concat(batch))+'. Jangan mengarang harga, diskon, stok, fitur, bahan atau hasil. Variasikan pola kalimat dan pembuka. Satu hook satu kalimat singkat, alami, kuat dan tidak berulang. Kembalikan HANYA JSON array berisi tepat '+missing+' string. Contoh: ["Hook pertama","Hook kedua"].';
-    const raw=await callGemini(prompt);
-    const parsed=parseHookItems(raw);
-    for(const item of parsed){
-     const clean=item.replace(/^\\s*\\d+[.)、:-]\\s*/,'').trim();
-     const key=clean.toLocaleLowerCase('id-ID').replace(/[^a-z0-9]/g,'');
-     if(clean.length>7&&!seen.has(key)){seen.add(key);batch.push(clean)}
-     if(batch.length>=wanted)break;
-    }
-   }
-   hooks.push(...batch);
-   box.textContent='Hook terkumpul: '+hooks.length+' / '+count;
-   if(batch.length<wanted)break;
-  }
-  if(!hooks.length)throw new Error('Gemini tidak mengirim daftar hook yang dapat dibaca.');
-  box.innerHTML='';
-  const heading=document.createElement('div');
-  heading.textContent='HOOK GEMINI • '+selectedHook+' • '+hooks.length+' VARIASI';
-  heading.style.cssText='font-weight:700;margin-bottom:10px';
-  box.appendChild(heading);
-  hooks.forEach((line,index)=>{
-   const button=document.createElement('button');
-   button.type='button';button.className='chip hook-choice';
-   button.style.cssText='display:block;width:100%;text-align:left;white-space:normal;margin:7px 0;padding:12px';
-   button.textContent=(index+1)+'. '+line;
-   button.addEventListener('click',()=>{
-    $('hookText').value=line;$('hook').value=selectedHook;
-    document.querySelectorAll('.hook-choice').forEach(el=>el.classList.remove('selected'));
-    button.classList.add('selected');
-    document.querySelector('[data-tab="builder"]').click();
-    $('hookText').scrollIntoView({behavior:'smooth',block:'center'});
-    $('hookText').focus();
-   });
-   box.appendChild(button);
-  });
-  if(hooks.length<count){
-   const safeFallback=[
-    'Kenapa produk ini layak kamu lirik?','Sedang cari '+product+'? Coba lihat yang satu ini.','Jangan lewat dulu sebelum melihat detailnya.','Ini bisa jadi pilihan yang patut kamu pertimbangkan.','Kalau kamu sedang butuh '+product+', simak sebentar.','Ada hal menarik yang perlu kamu lihat dari produk ini.','Masih bingung memilih '+product+'? Mulai dari sini.','Yuk, kenali dulu produk yang satu ini.','Produk seperti ini layak masuk daftar pertimbanganmu.','Coba lihat lebih dekat sebelum menentukan pilihan.','Pernah mempertimbangkan produk seperti ini?','Satu produk, banyak hal yang bisa kamu cek.','Sebelum scroll, lihat dulu detail produk ini.','Cari referensi '+product+'? Mungkin ini cocok.','Biar tidak asal pilih, lihat detailnya dulu.','Ini dia produk yang menarik untuk kamu kenali.','Apa yang membuat produk ini menarik? Lihat dulu.','Jangan hanya lihat sekilas, perhatikan detailnya.','Kalau suka produk praktis, cek yang satu ini.','Yuk, bandingkan dulu sebelum memutuskan.','Simpan referensi ini kalau sedang mencari '+product+'.','Penasaran seperti apa produknya? Kita lihat bersama.','Tidak perlu terburu-buru, cek detailnya dulu.','Pilihan menarik untuk kamu yang sedang mencari '+product+'.','Lihat dulu, siapa tahu sesuai kebutuhanmu.','Ada alasan untuk memasukkan produk ini ke wishlist.','Mau cari produk yang sesuai kebutuhan? Mulai dari sini.','Sebelum checkout, pastikan kamu sudah lihat detail ini.','Cek tampilannya dari dekat, jangan cuma dari foto utama.','Yuk, lihat apakah produk ini cocok dengan kebutuhanmu.'
-   ];
-   for(const candidate of safeFallback){if(hooks.length>=count)break;const key=candidate.toLocaleLowerCase('id-ID').replace(/[^a-z0-9]/g,'');if(!seen.has(key)){seen.add(key);hooks.push(candidate)}}
-   const note=document.createElement('p');note.className='muted';
-   note.textContent='Variasi dilengkapi otomatis agar jumlah yang dipilih tetap terpenuhi jika balasan Gemini kurang lengkap.';
-   box.appendChild(note);
-  }
- }catch(error){box.textContent='Hook gagal dibuat: '+error.message}
- finally{if(btn){btn.disabled=false;btn.textContent='Buat variasi hook dengan Gemini'}}
+  const prompt='Buat TEPAT '+count+' hook TikTok affiliate berbahasa Indonesia. Kategori: '+selectedHook+'. Produk dan fakta yang boleh dipakai: '+product+'. Variasikan pola kalimat dan pembuka, jangan mengulang ide atau kalimat. Jangan mengarang harga, diskon, stok, fitur, bahan atau hasil. Satu hook satu kalimat singkat, alami, kuat, dan spesifik pada produk bila faktanya tersedia. Kembalikan HANYA JSON array berisi tepat '+count+' string.';
+  const raw=await callGemini(prompt);
+  const aiHooks=parseHookItems(raw),merged=[],seen=new Set();
+  for(const item of aiHooks.concat(fallback)){const clean=String(item).replace(/^\s*\d+[.)、:-]\s*/,'').trim();const key=clean.toLocaleLowerCase('id-ID').replace(/[^a-z0-9]/g,'');if(clean.length>7&&!seen.has(key)){seen.add(key);merged.push(clean)}if(merged.length>=count)break}
+  renderHookCards(merged,aiHooks.length?'Hook AI digabung dengan variasi cadangan agar jumlah pilihan selalu terpenuhi.':'Gemini belum mengirim format hook yang bisa dibaca; pilihan instan tetap tersedia.');
+ }catch(error){
+  renderHookCards(fallback,'Gemini belum merespons: '+error.message+'. Hook instan tetap bisa dipilih dan dimasukkan ke prompt.');
+ }finally{if(btn){btn.disabled=false;btn.textContent='Buat variasi hook dengan Gemini'}}
 }
 function makeClosings(){let p=val('closingProduct')||'produk ini';let a=['Yuk, cek '+p+' sekarang dan pilih yang paling cocok buat kamu.','Kalau memang lagi kamu cari, langsung lihat produknya di keranjang kuning.','Jangan buru-buru lewat, cek detail dan harganya sekarang.','Klik keranjang kuning untuk lihat informasi lengkapnya.','Simpan dulu kalau belum mau checkout, siapa tahu nanti kamu butuh.','Kalau suka model seperti ini, langsung cek produknya, ya.','Yuk, lihat pilihan yang tersedia dan tentukan favoritmu.','Menurutku ini layak dipertimbangkan. Cek produknya sekarang.','Tertarik? Langsung kunjungi keranjang kuning.','Jangan sampai lupa cek produk yang satu ini.','Cocok juga buat jadi pilihan hadiah.','Kalau sudah cocok, kamu bisa langsung lanjut checkout.','Yuk, intip produknya sekarang.','Klik keranjang kuning dan baca detail produknya.','Terima kasih sudah menonton. Sampai ketemu lagi!'];$('closingResult').textContent='GAYA: '+selectedClose+'\nPRODUK: '+p+'\n\n'+a.map((x,i)=>(i+1)+'. '+x).join('\n\n')}
 function copyText(id){let t=$(id).textContent;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>alert('Berhasil disalin!')).catch(()=>alert('Pilih dan salin teks secara manual.'));else alert('Pilih dan salin teks secara manual.')}
